@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Manage Data</title>
+<style>
+  body{font-family:Segoe UI,Arial;background:#f1f5f9;padding:24px}
+  a,button{display:inline-block;padding:8px 14px;border:0;border-radius:8px;
+    background:#2563eb;color:#fff;text-decoration:none;cursor:pointer}
+  a.on{background:#7c3aed}
+  .del{background:#dc2626}
+  form{display:inline}
+  table{width:100%;border-collapse:collapse;background:#fff;margin-top:16px}
+  th,td{padding:10px;border:1px solid #e2e8f0;text-align:left}
+</style>
+</head>
+<body>
+  <h1>Manage Data</h1>
+  <a href="/">🏠 Dashboard</a>
+  {% for t in editable %}
+    <a class="{{ 'on' if t == current }}" href="{{ url_for('manage', table_name=t) }}">{{ t|title }}</a>
+  {% endfor %}
+  <a href="{{ url_for('edit_row', table_name=current) }}">+ Add new</a>
+
+  <table>
+    <tr>{% for c in columns %}<th>{{ c.replace('_', ' ')|title }}</th>{% endfor %}<th>Actions</th></tr>
+    {% for r in rows %}
+    <tr>
+      {% for c in columns %}<td>{{ r[c] }}</td>{% endfor %}
+      <td>
+        <a href="{{ url_for('edit_row', table_name=current, row_id=r[pk]) }}">Edit</a>
+        <form method="post" action="{{ url_for('delete_row', table_name=current, row_id=r[pk]) }}"
+              onsubmit="return confirm('Delete karna hai?')">
+          <input type="hidden" name="token" value="{{ token }}">
+          <button class="del">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</body>
+</html>

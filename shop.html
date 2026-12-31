@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Afridi Online Shop | Shop</title>
+  <style>
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; background: #faf7f5; color: #2d2a32; }
+    nav { display: flex; justify-content: space-between; padding: 18px 3%; background: white; font: bold 24px Georgia, serif; }
+    nav a { color: #b4536b; text-decoration: none; }
+    .hero { text-align: center; padding: 40px 20px; background: linear-gradient(120deg, #f8dfe4, #f6ebdd); font: 34px Georgia, serif; }
+    form { display: grid; grid-template-columns: 190px 1fr 300px; gap: 22px; align-items: start; padding: 26px 3%; }
+    .msg { grid-column: 1 / -1; padding: 14px; text-align: center; }
+    .side { position: sticky; top: 16px; background: #2d2a32; color: white; border-radius: 12px; padding: 16px; }
+    .side a { display: block; padding: 11px; margin: 5px 0; border-radius: 8px; cursor: pointer; }
+    .side a:hover, .side a.active { background: #b4536b; }
+    section { margin-bottom: 34px; }
+    section h2 { font-family: Georgia, serif; margin-top: 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; }
+    .card { background: white; border: 1px solid #eee3dd; border-radius: 10px; overflow: hidden; text-align: center; }
+    .photo { height: 220px; position: relative; display: flex; align-items: center; justify-content: center; font-size: 55px; background: #f4eeea; }
+    .photo img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+    .info { padding: 14px; }
+    .price { color: #b4536b; font-size: 19px; font-weight: bold; }
+    button { width: 100%; padding: 11px; margin-top: 8px; border: 1px solid #2d2a32; border-radius: 30px; background: white; color: #2d2a32; font-weight: bold; cursor: pointer; }
+    .buy, .checkout button { background: #2d2a32; color: white; }
+    .checkout { position: sticky; top: 16px; max-height: 95vh; overflow: auto; background: white; border: 1px solid #eee3dd; border-radius: 10px; padding: 18px; }
+    .checkout input, textarea { width: 100%; padding: 11px; margin: 5px 0; border: 1px solid #ddd0c9; border-radius: 6px; font: inherit; }
+    .row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee3dd; }
+    .row a { color: #b4536b; cursor: pointer; }
+    @media (max-width: 1000px) {
+      form { grid-template-columns: 1fr; }
+      .side, .checkout { position: static; max-height: none; }
+    }
+  </style>
+</head>
+<body>
+  <nav><span><img src="{{ url_for('static', filename='images/logo.png') }}" alt="Logo" style="height:70px;vertical-align:middle;margin-right:10px">Afridi Online Shop</span><a href="#checkout">🛒 Cart (<span id="count">0</span>)</a></nav>
+  <div class="hero">Find Something You Love 💖<br><small style="font-size:19px">Delivered happily to your door 🎁</small></div>
+
+  <form method="post">
+    {% if order %}<div class="msg" style="background:#dcfce7">✅ Thank you! Order #{{ order }} received.</div>{% endif %}
+    {% if error %}<div class="msg" style="background:#fee2e2">{{ error }}</div>{% endif %}
+    <input type="hidden" name="token" value="{{ token }}">
+
+    {% set groups = products|groupby('category_name') %}
+    <aside class="side">
+      <h3>Categories</h3>
+      <a data-cat="all" class="active">All Products</a>
+      {% for g in groups %}<a data-cat="{{ g.grouper }}">{{ g.grouper }}</a>{% endfor %}
+    </aside>
+
+    <div>
+      {% for g in groups %}
+      <section data-cat="{{ g.grouper }}">
+        <h2>{{ g.grouper }}</h2>
+        <div class="grid">
+          {% for p in g.list %}
+          <div class="card" data-id="{{ p.product_id }}" data-name="{{ p.product_name }}" data-price="{{ p.price }}" data-stock="{{ p.stock_quantity }}">
+            <div class="photo">📦
+              <img src="{{ url_for('static', filename='images/' ~ p.product_id ~ '.png') }}" alt="" onerror="this.remove()">
+            </div>
+            <div class="info">
+              <h3>{{ p.product_name }}</h3>
+              <div class="price">Rs {{ p.price }}</div>
+              <small>In stock: {{ p.stock_quantity }}</small>
+              <button type="button" onclick="add(this)">🛒 Add to Cart</button>
+              <button type="button" class="buy" onclick="buy(this)">⚡ Buy Now</button>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endfor %}
+    </div>
+
+    <div class="checkout" id="checkout">
+      <h2>Your Cart</h2>
+      <div id="items">Your cart is empty.</div>
+      <h3>Total: Rs <span id="total">0</span></h3>
+      <input name="name" placeholder="Full name" required>
+      <input type="email" name="email" placeholder="Email" required>
+      <input name="phone" placeholder="Phone number" required>
+      <textarea name="address" placeholder="Delivery address" required></textarea>
+      <p><b>Payment Method</b></p>
+<label><input type="radio" name="method" checked style="width:auto"> Cash on Delivery</label><br>
+<label><input type="radio" name="method" style="width:auto"> JazzCash</label><br>
+<label><input type="radio" name="method" style="width:auto"> Easypaisa</label>
+<button>Place Order</button>
+    </div>
+  </form>
+
+  <script>
+    const cart = {};
+    function add(btn) {
+      const d = btn.closest('.card').dataset;
+      const item = cart[d.id] || (cart[d.id] = { name: d.name, price: +d.price, qty: 0 });
+      if (item.qty < +d.stock) item.qty++;
+      show();
+    }
+    function buy(btn) {
+      if (!cart[btn.closest('.card').dataset.id]) add(btn);
+      document.getElementById('checkout').scrollIntoView();
+    }
+    function show() {
+      const box = document.getElementById('items');
+      box.textContent = '';
+      let total = 0, count = 0;
+      for (const [id, item] of Object.entries(cart)) {
+        total += item.price * item.qty;
+        count += item.qty;
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.innerHTML = `<span></span><a>Remove</a>
+          <input type="hidden" name="product" value="${id}">
+          <input type="hidden" name="qty" value="${item.qty}">`;
+        row.querySelector('span').textContent = `${item.name} x ${item.qty}`;
+        row.querySelector('a').onclick = () => { delete cart[id]; show(); };
+        box.appendChild(row);
+      }
+      if (!count) box.textContent = 'Your cart is empty.';
+      document.getElementById('total').textContent = total.toFixed(2);
+      document.getElementById('count').textContent = count;
+    }
+    document.querySelector('form').onsubmit = e => {
+      if (!Object.keys(cart).length) { e.preventDefault(); alert('Please add a product to the cart.'); }
+    };
+    document.querySelectorAll('.side a').forEach(link => link.onclick = () => {
+      document.querySelectorAll('.side a').forEach(a => a.classList.toggle('active', a === link));
+      document.querySelectorAll('section').forEach(s =>
+        s.style.display = link.dataset.cat === 'all' || s.dataset.cat === link.dataset.cat ? '' : 'none');
+    });
+  </script>
+</body>
+</html>
